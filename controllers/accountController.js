@@ -63,6 +63,8 @@ export const createAccount = async (req, res) => {
   try {
     const { name, type, openingBalance } = req.body;
     if (!name || !type) return res.status(400).json({ message: 'Name and type are required' });
+    const lastDigits = readLastDigits(req.body.lastDigits);
+    if (!lastDigits.ok) return res.status(400).json({ message: LAST_DIGITS_MESSAGE });
 
     const trimmedName = name.trim();
     const normalizedName = normalizeName(trimmedName);
@@ -81,6 +83,7 @@ export const createAccount = async (req, res) => {
       type,
       openingBalance: parsed,
       currentBalance: parsed,
+      lastDigits: lastDigits.value ?? null,
       isDefault: false,
       transactionCount: 0,
       lastUsed: null,
@@ -123,19 +126,32 @@ export const createAccount = async (req, res) => {
   }
 };
 
+// "1234" sets it, "" or null clears it, undefined leaves it alone
+const readLastDigits = (value) => {
+  if (value === undefined) return { ok: true, value: undefined };
+  if (value === null || value === '') return { ok: true, value: null };
+  return typeof value === 'string' && /^\d{4}$/.test(value)
+    ? { ok: true, value }
+    : { ok: false };
+};
+const LAST_DIGITS_MESSAGE = 'Last digits must be exactly 4 numbers';
+
 // PATCH /api/v1/account/:id
 export const updateAccount = async (req, res) => {
   try {
     const { id } = req.params;
     const { name, type } = req.body;
+    const lastDigits = readLastDigits(req.body.lastDigits);
+    if (!lastDigits.ok) return res.status(400).json({ message: LAST_DIGITS_MESSAGE });
 
     const account = await AccountSource.findOne({ _id: id, userId: req.userId });
     if (!account) return res.status(404).json({ message: 'Account not found' });
 
-    // Prevent editing system accounts
-    if (account.isSystem) {
+    // System accounts keep their name and type; the last 4 digits can still be set
+    if (account.isSystem && (name || type)) {
       return res.status(403).json({ message: 'System account cannot be edited' });
     }
+    if (lastDigits.value !== undefined) account.lastDigits = lastDigits.value;
 
     if (name) {
       const trimmedName = name.trim();

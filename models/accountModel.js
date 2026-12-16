@@ -14,6 +14,8 @@ const accountSchema = new mongoose.Schema({
   currentBalance: { type: Number, default: 0 },
   isDefault: { type: Boolean, default: false },
   isSystem: { type: Boolean, default: false }, // System accounts cannot be edited/deleted
+  // Last 4 digits of the bank account or card, so bank messages can pick this account
+  lastDigits: { type: String, default: null, match: /^\d{4}$/ },
   transactionCount: { type: Number, default: 0 },
   lastUsed: { type: Date, default: null },
 }, { timestamps: true });
